@@ -102,8 +102,8 @@ def _enrich_item(item: DiscoveryItem, client: OpenAI, model: str) -> DiscoveryIt
 
 def _clean(text: str) -> str:
     """Strip HTML tags and decode entities (HN story_text arrives as HTML)."""
-    text = re.sub(r"<[^>]+>", " ", text or "")
-    text = html.unescape(html.unescape(text))
+    text = html.unescape(html.unescape(text or ""))
+    text = html.unescape(re.sub(r"<[^>]+>", " ", text))
     return re.sub(r"\s+", " ", text).strip()
 
 
