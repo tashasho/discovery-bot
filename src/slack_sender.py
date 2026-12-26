@@ -97,7 +97,7 @@ def build_digest_blocks(items: List[DiscoveryItem], title: str = "🔭 Discovery
         {
             "type": "context",
             "elements": [
-                {"type": "mrkdwn", "text": "Summaries via OpenRouter · _discovery-bot_"}
+                {"type": "mrkdwn", "text": "AI summaries · _discovery-bot_"}
             ],
         }
     )
