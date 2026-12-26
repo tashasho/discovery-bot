@@ -13,7 +13,10 @@ Each item gets:
 Processes items in parallel for speed.
 """
 
+import html
 import json
+import os
+import time
 import logging
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -71,7 +74,8 @@ def _extract_json(raw: str) -> dict:
 def _enrich_item(item: DiscoveryItem, client: OpenAI, model: str) -> DiscoveryItem:
     raw = ""
     try:
-        completion = client.chat.completions.create(
+        completion = _create_with_retry(
+            client,
             model=model,
             max_tokens=400,
             messages=[
@@ -82,24 +86,50 @@ def _enrich_item(item: DiscoveryItem, client: OpenAI, model: str) -> DiscoveryIt
         raw = completion.choices[0].message.content or ""
         data = _extract_json(raw)
 
-        item.summary = data.get("summary", item.description or item.title)
+        item.summary = data.get("summary") or _fallback_summary(item)
         item.why_interesting = data.get("why_interesting", "")
         item.tags = data.get("tags", item.tags) or item.tags
-        item.emoji = data.get("emoji", "🔧")
+        item.emoji = data.get("emoji") or "🔧"
     except json.JSONDecodeError as e:
         log.warning(f"JSON parse failed for {item.id}: {e} | raw: {raw[:200]}")
-        item.summary = item.description or item.title
+        item.summary = _fallback_summary(item)
     except Exception as e:
-        log.warning(f"Summarization failed for {item.id}: {e}")
-        item.summary = item.description or item.title
+        log.error(f"Summarization failed for {item.id}: {e}")
+        item.summary = _fallback_summary(item)
 
     return item
+
+
+def _clean(text: str) -> str:
+    """Strip HTML tags and decode entities (HN story_text arrives as HTML)."""
+    text = re.sub(r"<[^>]+>", " ", text or "")
+    text = html.unescape(html.unescape(text))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _fallback_summary(item: DiscoveryItem) -> str:
+    """Used when the LLM is unavailable: a clean, short description, never a copy of the title."""
+    desc = _clean(item.description)
+    if not desc or desc.lower() == item.title.lower():
+        return ""
+    return desc if len(desc) <= 280 else desc[:279].rsplit(" ", 1)[0] + "…"
+
+
+def _create_with_retry(client: OpenAI, **kwargs):
+    """One retry after a pause on rate limits (GitHub Models allows ~15 requests a minute)."""
+    try:
+        return client.chat.completions.create(**kwargs)
+    except Exception as e:
+        if "429" in str(e) or "rate" in str(e).lower():
+            time.sleep(20)
+            return client.chat.completions.create(**kwargs)
+        raise
 
 
 def _make_client(config: Config) -> OpenAI:
     return OpenAI(
         api_key=config.openrouter_api_key,
-        base_url="https://openrouter.ai/api/v1",
+        base_url=os.getenv("LLM_BASE_URL") or "https://openrouter.ai/api/v1",
         default_headers={
             "HTTP-Referer": "https://github.com/local/discovery-bot",
             "X-Title": "discovery-bot",

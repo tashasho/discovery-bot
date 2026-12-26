@@ -22,7 +22,7 @@ def _bool(name: str, default: str = "true") -> bool:
 class Config:
     # ── LLM (OpenRouter; OpenAI-compatible) ──
     openrouter_api_key: str = field(
-        default_factory=lambda: os.getenv("OPENROUTER_API_KEY", "")
+        default_factory=lambda: os.getenv("LLM_API_KEY") or os.getenv("OPENROUTER_API_KEY", "")
     )
     # OpenRouter model slugs: https://openrouter.ai/models
     # Cheap/fast defaults that handle JSON well:

@@ -46,7 +46,7 @@ def _item_blocks(item: DiscoveryItem) -> list:
                 "type": "mrkdwn",
                 "text": (
                     f"{item.emoji} *{item.title}*  {source_icon} _{item.source}_\n"
-                    f"{item.summary}\n"
+                    + (f"{item.summary}\n" if item.summary else "")
                     + (f"💡 _{item.why_interesting}_\n" if item.why_interesting else "")
                     + (f"{tags_str}" if tags_str else "")
                 ),
